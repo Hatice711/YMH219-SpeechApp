@@ -15,12 +15,21 @@ namespace SpeechApp
         public event Action<string, float>? TextRecognized;   // tanınan metin ve güven oranı (0-1)
         public event Action? ListeningChanged;                  // dinleme başladı / durdu
 
-        public void Start()
+        // Bilgisayarda yüklü konuşma tanıma dilleri (ör. de-DE, en-US)
+        public static List<CultureInfo> GetAvailableLanguages()
+        {
+            return SpeechRecognitionEngine.InstalledRecognizers()
+                .Select(r => r.Culture)
+                .ToList();
+        }
+
+        // cultureName: kullanıcının seçtiği dil (ör. "en-US"); boşsa otomatik seçilir
+        public void Start(string? cultureName)
         {
             if (IsListening)
                 return;
 
-            RecognizerInfo recognizer = FindRecognizer()
+            RecognizerInfo recognizer = FindRecognizer(cultureName)
                 ?? throw new InvalidOperationException(
                     "Bu bilgisayarda yüklü bir konuşma tanıma motoru bulunamadı.");
 
@@ -64,12 +73,13 @@ namespace SpeechApp
             TextRecognized?.Invoke(e.Result.Text, e.Result.Confidence);
         }
 
-        // Önce Türkçe, sonra Windows'un dili, sonra İngilizce, en son ilk bulunan tanıyıcı
-        private static RecognizerInfo? FindRecognizer()
+        // Önce seçilen dil, sonra Türkçe, sonra Windows'un dili, sonra İngilizce, en son ilk bulunan
+        private static RecognizerInfo? FindRecognizer(string? cultureName)
         {
             var recognizers = SpeechRecognitionEngine.InstalledRecognizers();
 
-            return recognizers.FirstOrDefault(r => r.Culture.Name == "tr-TR")
+            return recognizers.FirstOrDefault(r => r.Culture.Name == cultureName)
+                ?? recognizers.FirstOrDefault(r => r.Culture.Name == "tr-TR")
                 ?? recognizers.FirstOrDefault(r => r.Culture.Name == CultureInfo.CurrentUICulture.Name)
                 ?? recognizers.FirstOrDefault(r => r.Culture.Name == "en-US")
                 ?? recognizers.FirstOrDefault();
