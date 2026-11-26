@@ -6,6 +6,7 @@ namespace SpeechApp
     {
         private TextToSpeechService? tts;   // ses aygıtı yoksa null kalır
         private readonly SpeechToTextService stt = new SpeechToTextService();
+        private readonly TranscriptFileService transcriptService = new TranscriptFileService();
 
         // Text-to-Speech bölümü
         private readonly ComboBox cmbVoices = new ComboBox();
@@ -22,6 +23,7 @@ namespace SpeechApp
         private readonly Button btnListen = new Button();
         private readonly Button btnStopListen = new Button();
         private readonly Button btnClearStt = new Button();
+        private readonly Button btnSaveStt = new Button();
         private readonly Label lblLanguage = new Label();
         private readonly TextBox txtStt = new TextBox();
         private readonly ListBox lstStt = new ListBox();
@@ -49,8 +51,8 @@ namespace SpeechApp
         private void BuildUi()
         {
             Text = "Speech-to-Text & Text-to-Speech - YMH219";
-            ClientSize = new Size(820, 640);
-            MinimumSize = new Size(760, 560);
+            ClientSize = new Size(920, 640);
+            MinimumSize = new Size(880, 560);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 10);
 
@@ -121,6 +123,7 @@ namespace SpeechApp
             SetupButton(btnListen, "🎤 Dinlemeyi Başlat", BtnListen_Click);
             SetupButton(btnStopListen, "⏹ Durdur", BtnStopListen_Click);
             SetupButton(btnClearStt, "Temizle", BtnClearStt_Click);
+            SetupButton(btnSaveStt, "Kaydet (.txt)", BtnSaveStt_Click);
             cmbLanguage.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbLanguage.Width = 200;
             cmbLanguage.DisplayMember = "DisplayName";   // listede dilin tam adı görünsün
@@ -128,7 +131,7 @@ namespace SpeechApp
             lblLanguage.AutoSize = true;
             lblLanguage.ForeColor = Color.Gray;
             lblLanguage.Margin = new Padding(8, 8, 0, 0);
-            buttons.Controls.AddRange(new Control[] { btnListen, btnStopListen, btnClearStt, CreateLabel("  Dil:"), cmbLanguage, lblLanguage });
+            buttons.Controls.AddRange(new Control[] { btnListen, btnStopListen, btnClearStt, btnSaveStt, CreateLabel("  Dil:"), cmbLanguage, lblLanguage });
 
             // Tanınan metin (sol) ve zaman damgalı liste (sağ)
             txtStt.Multiline = true;
@@ -344,6 +347,37 @@ namespace SpeechApp
         {
             txtStt.Clear();
             lstStt.Items.Clear();
+        }
+
+        private void BtnSaveStt_Click(object? sender, EventArgs e)
+        {
+            if (txtStt.TextLength == 0)
+            {
+                MessageBox.Show("Kaydedilecek metin yok. Önce konuşma tanımayla metin oluşturun.", "Uyarı",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Title = "Dönüştürülen Metni Kaydet";
+            dialog.Filter = "Metin dosyası (*.txt)|*.txt";
+            dialog.FileName = $"konusma_{DateTime.Now:yyyyMMdd_HHmmss}.txt";
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            try
+            {
+                string language = (cmbLanguage.SelectedItem as CultureInfo)?.DisplayName ?? "-";
+                transcriptService.Save(dialog.FileName, txtStt.Text, lstStt.Items.Cast<string>(), language);
+                MessageBox.Show("Metin kaydedildi:\n" + dialog.FileName, "Kaydedildi",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                MessageBox.Show("Dosya kaydedilemedi:\n" + ex.Message, "Hata",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void Stt_TextRecognized(string text, float confidence)
